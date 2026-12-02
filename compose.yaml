@@ -1,0 +1,16 @@
+name: luckyplans-infra
+
+services:
+  traefik:
+    image: traefik:v3.6.13
+    network_mode: host
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./traefik/traefik.yaml:/etc/traefik/traefik.yaml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - acme:/var/lib/traefik
+
+volumes:
+  acme:
