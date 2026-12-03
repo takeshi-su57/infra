@@ -29,8 +29,7 @@ The backend runs from versioned releases under a small launcher. CI builds a rel
 
 | File | What it is |
 |---|---|
-| `server/install.sh` | Creates the release home, copies the launcher, writes the systemd user unit and the `lpctl` command. Starts nothing, moves nothing. |
-| `server/adopt-data.sh` | One-time rename of `be/.cache` and `be/logs` into the release home, leaving links behind. Dry run unless `--apply`. |
+| `server/install.sh` | Creates the release home, copies the launcher, writes the systemd user unit and the `lpctl` command, and records where the data is (`LUCKYPLANS_CACHE_DIR` in `server.env`). Starts nothing, moves nothing. |
 | `server/luckyplans-server.service.template` | The unit `install.sh` fills in. |
 | `databases/compose.yaml` | Postgres, Redis and ClickHouse with pinned images, restart after reboot, and host-only ports, on the existing data volumes. |
 
@@ -40,15 +39,20 @@ Do this with the owner present; it stops trading for a few minutes.
 
 1. Merge the backend change and wait for CI to publish a release that has `luckyplans-server.tar.gz` (GitHub › `be` › Releases).
 2. Create a fine-grained GitHub token with **Contents: read** on the `be` repository only.
-3. `server/install.sh`, then put the token in `~/luckyplans-server/server.env` as `SERVER_RELEASE_TOKEN=`.
+3. `server/install.sh`, then put the token in `~/luckyplans-server/server.env` as `SERVER_RELEASE_TOKEN=`. `lpctl status` must show `.cache:` as `be/.cache`.
 4. `lpctl list` shows the releases; `lpctl stage <version>` downloads and checks one. Nothing running changes.
 5. In Controls, **Pause** the system. Stop the API that was started by hand (Ctrl-C in its terminal).
-6. `server/adopt-data.sh` (reads only), then `server/adopt-data.sh --apply`.
-7. `lpctl upgrade <version>`: applies any pending migrations and makes that release current.
-8. `systemctl --user start luckyplans-server`, then `lpctl status` until it says the release is applied.
-9. In Controls, **Resume**. From now on, upgrades are a button.
+6. `lpctl upgrade <version>`: applies any pending migrations and makes that release current.
+7. `systemctl --user start luckyplans-server`, then `lpctl status` until it says the release is applied.
+8. In Controls, **Resume**. From now on, upgrades are a button.
 
-To undo the move: `systemctl --user disable --now luckyplans-server`, then start the API from `be/` as before. `be/.cache` and `be/logs` are links to the same files, so nothing has to be moved back.
+To undo the move: `systemctl --user disable --now luckyplans-server`, then start the API from `be/` as before. The data never left `be/.cache`, so nothing has to be moved back.
+
+### Where the data is
+
+The server's files are not moved. `server.env` holds `LUCKYPLANS_CACHE_DIR=<path to be/.cache>`, and every release gets a `.cache` link to that folder, so the installed server and the `be/` checkout read the same files. A path that does not exist stops the server from starting; it is never created empty. New logs go to `~/luckyplans-server/data/logs` (set `LOG_DIRECTORY` to change that).
+
+To move the data later: stop the server, `mv` the folder, change the path in `server.env`, start the server.
 
 ### Databases
 

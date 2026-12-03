@@ -3,6 +3,8 @@
 # Safe to run more than once. It creates folders, copies the launcher and
 # writes the service unit. It does NOT stop the running server, move any
 # data, or start the new service: see README.md, "Moving the live server".
+# The data is not moved at all: server.env gets LUCKYPLANS_CACHE_DIR pointing
+# at the backend checkout's existing .cache.
 #
 #   server/install.sh [--home DIR] [--be DIR]
 set -euo pipefail
@@ -40,6 +42,17 @@ fi
 chmod 600 "$HOME_DIR/server.env"
 if ! grep -q '^SERVER_RELEASE_TOKEN=' "$HOME_DIR/server.env"; then
   printf '\n# Read-only token for the private backend repository (Contents: read).\n# The server lists and downloads its own releases with it.\nSERVER_RELEASE_TOKEN=\n' >> "$HOME_DIR/server.env"
+fi
+
+# The server's files stay where they are: the release is told where .cache is.
+if ! grep -q '^LUCKYPLANS_CACHE_DIR=' "$HOME_DIR/server.env"; then
+  if [ -d "$BE_DIR/.cache" ] && [ ! -L "$BE_DIR/.cache" ]; then
+    CACHE_DIR="$(cd "$BE_DIR/.cache" && pwd -P)"
+    printf '\n# Where the server keeps its files (PnL snapshots, research, market data).\n# Every release uses this folder; an upgrade never moves or copies it.\nLUCKYPLANS_CACHE_DIR=%s\n' "$CACHE_DIR" >> "$HOME_DIR/server.env"
+    echo "Data stays in $CACHE_DIR (LUCKYPLANS_CACHE_DIR in server.env)"
+  else
+    echo "No $BE_DIR/.cache found: the server will use $HOME_DIR/data/.cache unless LUCKYPLANS_CACHE_DIR is set in server.env."
+  fi
 fi
 
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
