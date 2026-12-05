@@ -21,4 +21,10 @@ curl --fail-with-body https://v0.api.luckyplans.xyz/graphql \
   --data '{"query":"{ __typename }"}'
 ```
 
-To roll back while the old cluster is available, run `docker compose stop traefik`, then `k3d cluster start luckyplans-prod` on the host.
+The k3d cluster this replaced no longer exists on the host, so there is no cluster to roll back to. If Traefik itself fails, `docker compose up -d --force-recreate traefik` rebuilds it; certificates survive in the `acme` volume.
+
+## Moved to the backend repository
+
+Traefik, the databases and the server's install script now live in the backend repository: `be/docker-compose.yml`, `be/docker/traefik/`, `be/scripts/server/install.sh`, runbook `be/docs/server-release.md`.
+
+The Traefik container on the host still runs from this checkout until it is replaced (runbook, "Containers"). Until then, keep this folder and its `traefik/` files exactly where they are: the running container reads its route from them. After the switch this repository can be archived.
